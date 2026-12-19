@@ -19,9 +19,9 @@
 - [x] Unit tests for chunker and cleaner
 
 ## Milestone 2: Embeddings and index (days 3-4)
-- [ ] Embed chunks with sentence-transformers (free, local); optional OpenAI embeddings behind a flag
-- [ ] FAISS index build and load; BM25 index for keyword search
-- [ ] Hybrid retrieval (dense + BM25 with reciprocal rank fusion)
+- [x] Embed chunks with a sentence-transformers model (free, local, run with ONNX Runtime); optional OpenAI embeddings behind a flag
+- [x] FAISS index build and load; BM25 index for keyword search
+- [x] Hybrid retrieval (dense + BM25 with reciprocal rank fusion)
 
 ## Milestone 3: Generation with citations (days 5-6)
 - [ ] Prompt that answers only from retrieved passages and cites [paper, page]

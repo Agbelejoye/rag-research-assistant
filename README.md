@@ -2,7 +2,7 @@
 
 Question answering over research papers with hybrid retrieval (FAISS + BM25), cited answers and measured quality.
 
-**Status:** in development. Ingestion is done (Milestone 1); embeddings and search are next. See [ROADMAP.md](ROADMAP.md).
+**Status:** in development. Ingestion and search are done (Milestones 1 and 2); cited answers are next. See [ROADMAP.md](ROADMAP.md).
 
 ## Setup
 
@@ -40,6 +40,32 @@ all-MiniLM-L6-v2, with an overlap of up to 30 words.
 | Chunks, `fixed` | 10,474 |
 | Chunks, `section` | 11,185 |
 | Chunks over the 256-token limit | 0 |
+
+## Search
+
+```bash
+uv run rag index                                       # embed both chunk sets into data/index/
+uv run rag query "How are drones used to count plants?"
+```
+
+`rag query` takes `--mode hybrid|dense|bm25`, `--strategy section|fixed` and `-k`.
+
+- **Dense:** all-MiniLM-L6-v2 embeddings (384 dimensions) in an exact FAISS index. The model runs
+  locally from its official ONNX export, because PyTorch no longer supports Intel Macs. The first
+  use downloads about 90 MB.
+- **Keyword:** BM25, rebuilt from the chunks in about a second when an index is loaded.
+- **Hybrid:** reciprocal rank fusion of the top 50 results of each.
+
+Setting `EMBEDDING_BACKEND=openai` uses `text-embedding-3-small` instead, which is paid and needs
+`OPENAI_API_KEY`. It is covered by offline tests only and has not been run against the real API.
+
+| Index | Chunks | FAISS file | Build time |
+|---|---|---|---|
+| `fixed` | 10,474 | 16 MB | 322 s |
+| `section` | 11,185 | 17 MB | 330 s |
+
+Measured on a 2.8 GHz quad-core Intel Core i7. A hybrid query takes about 25 ms once the index is
+loaded. Retrieval quality has not been measured yet; that is Milestone 4.
 
 ## Checks
 
