@@ -8,9 +8,15 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Ahmed Idowu Agbelejoye" }]
 dependencies = [
+    "httpx>=0.29.0",
+    "pyarrow>=26.0.1",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "pypdf>=7.4.2",
 ]
+
+[project.scripts]
+rag = "rag.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
