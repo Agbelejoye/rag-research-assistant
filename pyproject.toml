@@ -7,13 +7,19 @@ requires-python = ">=3.11,<3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Ahmed Idowu Agbelejoye" }]
+# faiss-cpu and onnxruntime are held at the last releases with wheels for Intel Macs on macOS 14.
 dependencies = [
+    "faiss-cpu>=1.12,<1.13",
     "httpx>=0.29.0",
+    "huggingface-hub>=2.8.0",
+    "numpy>=2.4.6",
+    "onnxruntime>=1.23,<1.24",
     "pyarrow>=26.0.1",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "pypdf>=7.4.2",
     "pypdfium2>=5.15.2",
+    "rank-bm25>=0.2.2",
     "tokenizers>=0.20,<1",
 ]
 
