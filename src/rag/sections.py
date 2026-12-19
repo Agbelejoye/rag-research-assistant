@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import groupby
 
 from rag.clean import join_hyphenated, word_key
 
@@ -14,10 +15,17 @@ _NAMED_HEADINGS = {
     "materials and methods", "methods", "methodology", "method", "experiments",
     "results", "results and discussion", "discussion", "conclusion", "conclusions",
     "limitations", "future work", "acknowledgment", "acknowledgments", "acknowledgement",
-    "acknowledgements", "references", "bibliography", "literature cited", "appendix",
+    "acknowledgements", "reference", "references", "bibliography", "literature cited", "appendix",
     "data availability", "supplementary material", "author contributions", "funding",
 }  # fmt: skip
-_REFERENCE_HEADINGS = {"references", "bibliography", "literature cited"}
+_REFERENCE_HEADINGS = {"reference", "references", "bibliography", "literature cited"}
+_YEAR = re.compile(r"\b(?:19|20)\d\d[a-z]?\b")
+_FIRST_REFERENCE = re.compile(r"^(?:\[1\]|1\.)\s")
+# Publication years per word. Reference lists score above 0.015 and other text below 0.009.
+_REFERENCE_YEAR_SHARE = 0.01
+_MIN_PAGE_WORDS = 50
+_MAX_WORD_LENGTH = 100
+_MAX_SYMBOL_RUN = 7
 _ARABIC = re.compile(r"^(\d{1,2})((?:\.\d{1,2}){0,3})\.?\s+(\S.*)$")
 _ROMAN = re.compile(r"^([IVX]{1,5})\.\s+(\S.*)$")
 _APPENDIX = re.compile(r"^(?:Appendix|APPENDIX|Appendices|APPENDICES)\b[^,;]*$")
@@ -47,6 +55,13 @@ def split_sections(pages: list[list[str]]) -> list[Section]:
     last_number = 0
     in_references = False
     for page_number, lines in enumerate(pages, start=1):
+        # Many papers continue with an untitled appendix on the page after the references, and
+        # a few start the list at the top of a page without a heading.
+        if in_references and _is_prose_page(lines):
+            in_references = False
+            sections.append(Section("Appendix"))
+        elif lines and _FIRST_REFERENCE.match(lines[0]) and _year_share(lines) > 0.02:
+            in_references = True
         for line in lines:
             heading = find_heading(line, last_number)
             if heading is not None:
@@ -62,7 +77,38 @@ def split_sections(pages: list[list[str]]) -> list[Section]:
                     sections.append(Section(line))
             else:
                 _append_line(sections[-1].words, line, page_number, vocabulary)
+    for section in sections:
+        section.words = _drop_noise(section.words)
     return _merge_short(sections)
+
+
+def _drop_noise(words: list[Word]) -> list[Word]:
+    """Remove figure and equation debris.
+
+    Map symbols and dotted leaders extract as long runs of one character, and some
+    equations as a "<latexit" tag followed by kilobytes of base64.
+    """
+    kept: list[Word] = []
+    for characters, group in groupby(words, key=lambda word: frozenset(word.text)):
+        run = list(group)
+        if len(characters) > 1 or len(run) <= _MAX_SYMBOL_RUN:
+            kept += [word for word in run if not _is_embedded_data(word.text)]
+    return kept
+
+
+def _is_embedded_data(word: str) -> bool:
+    is_link = "://" in word or "www." in word
+    return "latexit" in word or (len(word) > _MAX_WORD_LENGTH and not is_link)
+
+
+def _year_share(lines: list[str]) -> float:
+    text = " ".join(lines)
+    return len(_YEAR.findall(text)) / max(len(text.split()), 1)
+
+
+def _is_prose_page(lines: list[str]) -> bool:
+    n_words = sum(len(line.split()) for line in lines)
+    return n_words >= _MIN_PAGE_WORDS and _year_share(lines) < _REFERENCE_YEAR_SHARE
 
 
 def find_heading(line: str, last_number: int) -> tuple[str, int | None] | None:
@@ -95,7 +141,7 @@ def _is_title(text: str) -> bool:
         and text[0].isupper()
         and len(words[0]) + len(words) > 2
         and not text.endswith((".", ",", ";", "-"))
-        and not re.search(r"[=@%]|\d{2,}", text)
+        and not re.search(r"[=@%“”\"]|\d{2,}", text)
         and sum(c.isalpha() or c == " " for c in text) >= 0.85 * len(text)
     )
 
