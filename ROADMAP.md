@@ -9,8 +9,8 @@
 ## Milestone 0: Setup (day 1)
 - [x] Project layout (`src/rag/`, `tests/`, `data/`, `notebooks/`), `pyproject.toml`, ruff, pytest
 - [x] `.env.example`, `.gitignore`, MIT license, short README
-- [ ] GitHub Actions: lint and tests on every push
-- [ ] First commit and push
+- [x] GitHub Actions: lint and tests on every push
+- [x] First commit and push
 
 ## Milestone 1: Ingestion (days 2-3)
 - [ ] Download 100 to 300 papers via the arXiv API with metadata (title, authors, year, url)
