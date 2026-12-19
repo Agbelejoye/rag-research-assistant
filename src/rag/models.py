@@ -36,4 +36,5 @@ class Chunk(BaseModel):
     page_start: int
     page_end: int
     n_words: int
+    n_tokens: int
     text: str
