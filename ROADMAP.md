@@ -7,8 +7,8 @@
 **Repo:** github.com/Agbelejoye/rag-research-assistant
 
 ## Milestone 0: Setup (day 1)
-- [ ] Project layout (`src/rag/`, `tests/`, `data/`, `notebooks/`), `pyproject.toml`, ruff, pytest
-- [ ] `.env.example`, `.gitignore`, MIT license, short README
+- [x] Project layout (`src/rag/`, `tests/`, `data/`, `notebooks/`), `pyproject.toml`, ruff, pytest
+- [x] `.env.example`, `.gitignore`, MIT license, short README
 - [ ] GitHub Actions: lint and tests on every push
 - [ ] First commit and push
 
