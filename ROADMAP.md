@@ -13,10 +13,10 @@
 - [x] First commit and push
 
 ## Milestone 1: Ingestion (days 2-3)
-- [ ] Download 100 to 300 papers via the arXiv API with metadata (title, authors, year, url)
-- [ ] PDF-to-text extraction (pypdf), cleaning, de-duplication
-- [ ] Chunking: fixed-size with overlap and section-aware; save chunks with metadata as Parquet
-- [ ] Unit tests for chunker and cleaner
+- [x] Download 100 to 300 papers via the arXiv API with metadata (title, authors, year, url)
+- [x] PDF-to-text extraction (pypdf), cleaning, de-duplication
+- [x] Chunking: fixed-size with overlap and section-aware; save chunks with metadata as Parquet
+- [x] Unit tests for chunker and cleaner
 
 ## Milestone 2: Embeddings and index (days 3-4)
 - [ ] Embed chunks with sentence-transformers (free, local); optional OpenAI embeddings behind a flag
