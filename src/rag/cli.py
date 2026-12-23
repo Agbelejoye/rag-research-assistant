@@ -1,4 +1,4 @@
-"""Command line interface: search, download, chunk, index and query."""
+"""Command line interface: search, download, chunk, index, query and ask."""
 
 import argparse
 import logging
@@ -7,6 +7,7 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
+from rag.answer import answer_question, to_json
 from rag.arxiv import (
     DEFAULT_QUERIES,
     ArxivClient,
@@ -18,13 +19,15 @@ from rag.arxiv import (
 from rag.chunk import DEFAULT_OVERLAP, DEFAULT_SIZE, STRATEGIES, Strategy, model_token_counter
 from rag.config import Settings
 from rag.embed import make_embedder
-from rag.index import MODES, IndexMismatchError, build_index, load_index
+from rag.index import MODES, IndexMismatchError, SearchIndex, build_index, load_index
 from rag.ingest import ingest
+from rag.llm import LLMError, make_llm
 
 MANIFEST = Path("data/papers.jsonl")
 PDF_DIR = Path("data/raw/pdf")
 CHUNK_DIR = Path("data/processed")
 INDEX_DIR = Path("data/index")
+CACHE_DIR = Path("data/cache/llm")
 PREVIEW_CHARACTERS = 300
 
 
@@ -61,6 +64,13 @@ def _parser() -> argparse.ArgumentParser:
     query.add_argument("--strategy", choices=STRATEGIES, default="section", help="chunk set")
     query.add_argument("-k", type=int, default=5, help="number of passages")
     query.set_defaults(run=_query)
+
+    ask = commands.add_parser("ask", help="answer a question with citations (LLM_PROVIDER)")
+    ask.add_argument("text")
+    ask.add_argument("--strategy", choices=STRATEGIES, default="section", help="chunk set")
+    ask.add_argument("-k", type=int, default=5, help="number of passages to read")
+    ask.add_argument("--json", action="store_true", help="print the answer as JSON")
+    ask.set_defaults(run=_ask)
     return parser
 
 
@@ -101,11 +111,8 @@ def _index(args: argparse.Namespace) -> int:
 
 
 def _query(args: argparse.Namespace) -> int:
-    embedder = make_embedder(Settings())
-    try:
-        index = load_index(_chunk_file(args.strategy), INDEX_DIR / args.strategy, embedder)
-    except IndexMismatchError as error:
-        print(error, file=sys.stderr)
+    index = _load(Settings(), args.strategy)
+    if index is None:
         return 1
     for rank, result in enumerate(index.search(args.text, args.k, args.mode), start=1):
         chunk = result.chunk
@@ -113,6 +120,38 @@ def _query(args: argparse.Namespace) -> int:
         print(f"   {chunk.url}  score {result.score:.3f}")
         print(f"   {chunk.text[:PREVIEW_CHARACTERS]}\n")
     return 0
+
+
+def _ask(args: argparse.Namespace) -> int:
+    settings = Settings()
+    index = _load(settings, args.strategy)
+    if index is None:
+        return 1
+    llm = make_llm(settings, CACHE_DIR)
+    try:
+        answer = answer_question(
+            args.text, index, llm, args.k, min_relevance=settings.min_relevance
+        )
+    except LLMError as error:
+        print(error, file=sys.stderr)
+        return 1
+    if args.json:
+        print(to_json(answer))
+        return 0
+    print(answer.answer)
+    if not answer.not_in_corpus:
+        print(f"\nConfidence: {answer.confidence} ({answer.model})")
+        for citation in answer.citations:
+            print(f"{citation.marker} {citation.title}, {citation.section}. {citation.url}")
+    return 0
+
+
+def _load(settings: Settings, strategy: Strategy) -> SearchIndex | None:
+    try:
+        return load_index(_chunk_file(strategy), INDEX_DIR / strategy, make_embedder(settings))
+    except IndexMismatchError as error:
+        print(error, file=sys.stderr)
+        return None
 
 
 def _chunk_file(strategy: Strategy) -> Path:
