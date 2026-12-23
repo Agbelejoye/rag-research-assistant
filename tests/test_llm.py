@@ -133,3 +133,23 @@ def test_make_llm_defaults_to_the_free_mock(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         make_llm(settings)
     assert Settings(_env_file=None).anthropic_model == "claude-opus-5-5"
+
+
+def test_claude_uses_the_key_and_endpoint_from_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://wrong.example")
+    settings = Settings(
+        _env_file=None,
+        llm_provider="anthropic",
+        anthropic_api_key="fake-key",
+        anthropic_endpoint="https://router.example",
+    )
+    llm = make_llm(settings)
+    client = llm._client  # type: ignore[attr-defined]
+    assert client.api_key == "fake-key"
+    assert str(client.base_url).startswith("https://router.example")
+    default = make_llm(Settings(_env_file=None, llm_provider="anthropic", anthropic_api_key="k"))
+    assert str(default._client.base_url).startswith("https://api.anthropic.com")  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+        make_llm(Settings(_env_file=None, llm_provider="anthropic", anthropic_api_key=None))

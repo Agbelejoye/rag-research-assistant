@@ -183,7 +183,16 @@ def make_llm(settings: Settings, cache_dir: Path | None = None) -> LLM:
     if settings.llm_provider == "mock":
         return MockLLM()
     if settings.llm_provider == "anthropic":
-        llm = ClaudeLLM(settings.anthropic_model)
+        if settings.anthropic_api_key is None:
+            raise ValueError("LLM_PROVIDER=anthropic needs ANTHROPIC_API_KEY to be set")
+        # Pass the key and server explicitly: the SDK itself only reads real environment
+        # variables, not .env, and could otherwise pick up another tool's ANTHROPIC_BASE_URL.
+        client = anthropic.Anthropic(
+            api_key=settings.anthropic_api_key.get_secret_value(),
+            base_url=settings.anthropic_endpoint or "https://api.anthropic.com",
+            max_retries=MAX_ATTEMPTS,
+        )
+        llm = ClaudeLLM(settings.anthropic_model, client)
     else:
         if settings.openai_api_key is None:
             raise ValueError("LLM_PROVIDER=openai needs OPENAI_API_KEY to be set")
