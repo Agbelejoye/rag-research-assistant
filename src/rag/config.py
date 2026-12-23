@@ -15,3 +15,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     llm_provider: Literal["mock", "anthropic", "openai"] = "mock"
     embedding_backend: Literal["sentence-transformers", "openai"] = "sentence-transformers"
+    anthropic_model: str = "claude-opus-5-5"
+    openai_model: str = "gpt-5-mini"
+    # Questions whose best passage is less similar than this are answered "not in corpus".
+    min_relevance: float = 0.45

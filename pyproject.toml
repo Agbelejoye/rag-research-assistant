@@ -9,6 +9,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Ahmed Idowu Agbelejoye" }]
 # faiss-cpu and onnxruntime are held at the last releases with wheels for Intel Macs on macOS 14.
 dependencies = [
+    "anthropic>=2.25.0",
     "faiss-cpu>=1.12,<1.13",
     "httpx>=0.29.0",
     "huggingface-hub>=2.8.0",
