@@ -24,9 +24,9 @@
 - [x] Hybrid retrieval (dense + BM25 with reciprocal rank fusion)
 
 ## Milestone 3: Generation with citations (days 5-6)
-- [ ] Prompt that answers only from retrieved passages and cites [paper, page]
-- [ ] Structured output with Pydantic (answer, citations, confidence, "not in corpus" flag)
-- [ ] LLM interface with Claude, OpenAI and Mock providers; retries and caching
+- [ ] Prompt that answers only from retrieved passages and cites [paper, page] (written and tested with Mock; check with a real model)
+- [x] Structured output with Pydantic (answer, citations, confidence, "not in corpus" flag)
+- [x] LLM interface with Claude, OpenAI and Mock providers; retries and caching
 
 ## Milestone 4: Evaluation (days 7-9)
 - [ ] Golden set: 40 to 60 questions written by you with the correct source passages

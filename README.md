@@ -2,7 +2,7 @@
 
 Question answering over research papers with hybrid retrieval (FAISS + BM25), cited answers and measured quality.
 
-**Status:** in development. Ingestion and search are done (Milestones 1 and 2); cited answers are next. See [ROADMAP.md](ROADMAP.md).
+**Status:** in development. Ingestion, search and cited answers are built (Milestones 1 to 3); evaluation is next. See [ROADMAP.md](ROADMAP.md).
 
 ## Setup
 
@@ -66,6 +66,31 @@ Setting `EMBEDDING_BACKEND=openai` uses `text-embedding-3-small` instead, which 
 
 Measured on a 2.8 GHz quad-core Intel Core i7. A hybrid query takes about 25 ms once the index is
 loaded. Retrieval quality has not been measured yet; that is Milestone 4.
+
+## Ask
+
+```bash
+uv run rag ask "How is LiDAR used to estimate plant height?"
+uv run rag ask "What is the SICKLE dataset?" --json
+```
+
+`rag ask` retrieves five passages with hybrid search and returns an answer, its citations as
+`[arXiv id, page]`, a confidence level and a "not in corpus" flag. If even the closest passage has a
+cosine similarity below 0.45 (`MIN_RELEVANCE`), it answers "not in corpus" without calling a model.
+In a spot check, off-topic questions scored 0.26 to 0.43 and on-topic ones 0.60 to 0.81; Milestone
+4 will measure this properly.
+
+`LLM_PROVIDER` chooses the model:
+
+| Provider | Cost | Notes |
+|---|---|---|
+| `mock` (default) | Free, offline | Quotes the passage sentences that share most words with the question. It shows that the pipeline works, not answer quality. |
+| `anthropic` | Paid | Claude (`ANTHROPIC_MODEL`, default `claude-opus-5-5`) with structured output. Needs `ANTHROPIC_API_KEY`. |
+| `openai` | Paid | `OPENAI_MODEL` (default `gpt-5-mini`) with a strict JSON schema. Needs `OPENAI_API_KEY`. |
+
+Replies are cached in `data/cache/llm/`, so asking the same question again is free. The Claude and
+OpenAI providers are covered by offline tests with faked responses and have not yet been run
+against the real APIs.
 
 ## Checks
 
