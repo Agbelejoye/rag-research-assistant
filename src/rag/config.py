@@ -13,11 +13,14 @@ class Settings(BaseSettings):
 
     anthropic_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
-    llm_provider: Literal["mock", "anthropic", "openai"] = "mock"
+    openrouter_api_key: SecretStr | None = None
+    llm_provider: Literal["mock", "anthropic", "openai", "openrouter"] = "mock"
     embedding_backend: Literal["sentence-transformers", "openai"] = "sentence-transformers"
     anthropic_model: str = "claude-opus-5-5"
     # Another server with Anthropic's API, such as a model router. Empty means Anthropic itself.
     anthropic_endpoint: str | None = None
     openai_model: str = "gpt-5-mini"
+    # Only free OpenRouter models are allowed: "openrouter/free" or an ID ending in ":free".
+    openrouter_model: str = "openrouter/free"
     # Questions whose best passage is less similar than this are answered "not in corpus".
     min_relevance: float = 0.45

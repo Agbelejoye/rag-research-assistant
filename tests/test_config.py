@@ -7,7 +7,13 @@ from pydantic import ValidationError
 
 from rag.config import Settings
 
-ENV_VARS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER", "EMBEDDING_BACKEND")
+ENV_VARS = (
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "LLM_PROVIDER",
+    "EMBEDDING_BACKEND",
+)
 
 
 @pytest.fixture(autouse=True)
