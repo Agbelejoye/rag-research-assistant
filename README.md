@@ -85,11 +85,12 @@ In a spot check, off-topic questions scored 0.26 to 0.43 and on-topic ones 0.60 
 | Provider | Cost | Notes |
 |---|---|---|
 | `mock` (default) | Free, offline | Quotes the passage sentences that share most words with the question. It shows that the pipeline works, not answer quality. |
+| `openrouter` | Free | OpenRouter's free models (`OPENROUTER_MODEL`, default `openrouter/free`, which picks an available free model). Needs `OPENROUTER_API_KEY`. Only `openrouter/free` or model IDs ending in `:free` are accepted, so it cannot spend money. Free models have low rate limits and may follow the answer format less reliably. |
 | `anthropic` | Paid | Claude (`ANTHROPIC_MODEL`, default `claude-opus-5-5`) with structured output. Needs `ANTHROPIC_API_KEY`. |
 | `openai` | Paid | `OPENAI_MODEL` (default `gpt-5-mini`) with a strict JSON schema. Needs `OPENAI_API_KEY`. |
 
-Replies are cached in `data/cache/llm/`, so asking the same question again is free. The Claude and
-OpenAI providers are covered by offline tests with faked responses and have not yet been run
+Replies are cached in `data/cache/llm/`, so asking the same question again is free. The Claude, OpenAI and
+OpenRouter providers are covered by offline tests with faked responses and have not yet been run
 against the real APIs.
 
 ## Checks
