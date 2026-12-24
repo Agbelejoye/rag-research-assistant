@@ -93,6 +93,37 @@ Replies are cached in `data/cache/llm/`, so asking the same question again is fr
 OpenRouter providers are covered by offline tests with faked responses and have not yet been run
 against the real APIs.
 
+## Evaluate
+
+Evaluation questions live in `eval/` as JSON Lines, one question per line:
+
+```json
+{"id": "q-001", "question": "...", "answerable": true,
+ "sources": [{"arxiv_id": "2312.00069", "pages": [3, 4]}],
+ "reference_answer": "...", "status": "reviewed", "notes": ""}
+```
+
+`answerable: false` marks a question the papers should not answer. `pages: []` accepts any page
+of the paper. `status` is `draft` until a person has checked the question, answer and pages.
+
+```bash
+uv run rag eval-draft --papers 40   # draft questions from random passages (free model)
+uv run rag eval-retrieval           # recall@5, MRR@10 for both chunk sets and all search modes
+uv run rag eval-answers --limit 10  # answer and grade questions (free model)
+```
+
+- **Retrieval**: recall@5 counts a question as found when a passage from a source page is in
+  the top 5; MRR@10 is the mean of 1 / rank of the first such passage. Paper recall@5 only
+  requires the right paper.
+- **Answers**: the share of answerable questions answered and of unanswerable ones refused,
+  citation precision (the share of cited papers that are source papers), and two grades from a
+  model judge: faithfulness to the retrieved passages and correctness against the reference
+  answer.
+- Evaluation runs only with `mock` or `openrouter`, so it never spends money. Replies are
+  cached in `data/cache/llm/`, and a run stops cleanly, keeping its results, when the free
+  daily limit is reached. Results go to `eval/results/` (not committed).
+- `eval/offtopic_candidates.md` lists papers that may be off topic, for review.
+
 ## Checks
 
 ```bash
@@ -111,7 +142,34 @@ uv run pytest -q
 
 ## Results
 
-No measurements yet. Retrieval and answer metrics will be added in Milestone 4.
+**Preliminary.** These numbers come from the DRAFT question set (`eval/golden_draft.jsonl`):
+questions a free model wrote from single passages, not yet reviewed by a person. Questions
+written from a passage share its wording, which favours keyword search and makes answers easy,
+so treat these as a smoke test, not as the final results.
+
+Retrieval, 35 answerable draft questions (measured 2026-12-24):
+
+| Chunks | Search | Recall@5 | MRR@10 | Paper recall@5 |
+|---|---|---|---|---|
+| fixed | dense | 0.71 | 0.62 | 0.86 |
+| fixed | bm25 | 0.86 | 0.83 | 0.94 |
+| fixed | hybrid | 0.94 | 0.75 | 1.00 |
+| section | dense | 0.83 | 0.72 | 0.91 |
+| section | bm25 | 0.89 | 0.85 | 0.94 |
+| section | hybrid | 0.89 | 0.81 | 0.97 |
+
+Answers, 12 answerable and 8 unanswerable draft questions, section chunks, hybrid search,
+`openrouter/free` as both answerer and judge (measured 2026-12-24):
+
+| Metric | Score |
+|---|---|
+| Answerable questions answered | 12 / 12 |
+| Unanswerable questions refused | 8 / 8 |
+| Citation precision | 0.96 |
+| Faithfulness (judge) | 0.96 |
+| Correctness (judge) | 1.00 |
+
+The final numbers will come from the reviewed question set.
 
 ## License
 

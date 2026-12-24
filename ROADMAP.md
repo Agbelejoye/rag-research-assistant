@@ -29,7 +29,7 @@
 - [x] LLM interface with Claude, OpenAI and Mock providers; retries and caching
 
 ## Milestone 4: Evaluation (days 7-9)
-- [ ] Golden set: 40 to 60 questions written by you with the correct source passages
+- [ ] Golden set: 40 to 60 questions written by you with the correct source passages (harness and a draft set to edit are ready)
 - [ ] Retrieval metrics: recall@5, MRR@10; compare chunk sizes and dense vs hybrid in a table
 - [ ] Answer metrics: faithfulness and correctness via LLM-as-judge (use project 02 once ready)
 - [ ] Report the best configuration and the numbers in the README
