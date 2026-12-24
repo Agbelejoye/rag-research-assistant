@@ -1,10 +1,12 @@
-"""Command line interface: search, download, chunk, index, query and ask."""
+"""Command line interface: corpus building, search, answers and evaluation."""
 
 import argparse
+import json
 import logging
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 
 from rag.answer import answer_question, to_json
@@ -18,9 +20,21 @@ from rag.arxiv import (
 )
 from rag.chunk import DEFAULT_OVERLAP, DEFAULT_SIZE, STRATEGIES, Strategy, model_token_counter
 from rag.config import Settings
+from rag.drafts import draft_questions, pick_passages, unanswerable_drafts
 from rag.embed import make_embedder
+from rag.evaluate import (
+    AnswerResult,
+    GoldenItem,
+    evaluate_answer,
+    evaluate_answers,
+    evaluate_retrieval,
+    load_golden,
+    save_golden,
+    save_results,
+    summarize_answers,
+)
 from rag.index import MODES, IndexMismatchError, SearchIndex, build_index, load_index
-from rag.ingest import ingest
+from rag.ingest import ingest, load_chunks
 from rag.llm import LLMError, make_llm
 
 MANIFEST = Path("data/papers.jsonl")
@@ -28,6 +42,11 @@ PDF_DIR = Path("data/raw/pdf")
 CHUNK_DIR = Path("data/processed")
 INDEX_DIR = Path("data/index")
 CACHE_DIR = Path("data/cache/llm")
+EVAL_DIR = Path("eval")
+DRAFT_FILE = EVAL_DIR / "golden_draft.jsonl"
+RESULTS_DIR = EVAL_DIR / "results"
+# Evaluation sends many requests, so it only runs on free providers.
+FREE_PROVIDERS = ("mock", "openrouter")
 PREVIEW_CHARACTERS = 300
 
 
@@ -71,6 +90,22 @@ def _parser() -> argparse.ArgumentParser:
     ask.add_argument("-k", type=int, default=5, help="number of passages to read")
     ask.add_argument("--json", action="store_true", help="print the answer as JSON")
     ask.set_defaults(run=_ask)
+
+    draft = commands.add_parser("eval-draft", help="draft evaluation questions for review")
+    draft.add_argument("--papers", type=int, default=40, help="papers to draw passages from")
+    draft.add_argument("--out", type=Path, default=DRAFT_FILE)
+    draft.add_argument("--force", action="store_true", help="replace an existing file")
+    draft.set_defaults(run=_eval_draft)
+
+    retrieval = commands.add_parser("eval-retrieval", help="recall@5 and MRR@10 for every setup")
+    retrieval.add_argument("--golden", type=Path, default=DRAFT_FILE)
+    retrieval.set_defaults(run=_eval_retrieval)
+
+    answers = commands.add_parser("eval-answers", help="grade answers with a free model")
+    answers.add_argument("--golden", type=Path, default=DRAFT_FILE)
+    answers.add_argument("--strategy", choices=STRATEGIES, default="section", help="chunk set")
+    answers.add_argument("--limit", type=int, help="grade only the first N questions")
+    answers.set_defaults(run=_eval_answers)
     return parser
 
 
@@ -144,6 +179,81 @@ def _ask(args: argparse.Namespace) -> int:
         for citation in answer.citations:
             print(f"{citation.marker} {citation.title}, {citation.section}. {citation.url}")
     return 0
+
+
+def _eval_draft(args: argparse.Namespace) -> int:
+    settings = Settings()
+    if not _is_free(settings):
+        return 1
+    if args.out.exists() and not args.force:
+        print(f"{args.out} exists; pass --force to replace it", file=sys.stderr)
+        return 1
+    passages = pick_passages(load_chunks(_chunk_file("section")), args.papers)
+    items = draft_questions(passages, make_llm(settings, CACHE_DIR))
+    items += unanswerable_drafts()
+    save_golden(items, args.out)
+    print(f"Wrote {len(items)} draft questions to {args.out}. Review every one before use.")
+    return 0
+
+
+def _eval_retrieval(args: argparse.Namespace) -> int:
+    settings = Settings()
+    items = load_golden(args.golden)
+    rows = []
+    for strategy in STRATEGIES:
+        index = _load(settings, strategy)
+        if index is None:
+            return 1
+        for mode in MODES:
+            scores = evaluate_retrieval(index, items, mode)
+            rows.append({"strategy": strategy, "mode": mode, **asdict(scores)})
+    print(f"Questions with sources: {rows[0]['questions']} ({args.golden})\n")
+    print("| Chunks | Search | Recall@5 | MRR@10 | Paper recall@5 |")
+    print("|---|---|---|---|---|")
+    for row in rows:
+        print(
+            f"| {row['strategy']} | {row['mode']} | {row['recall_at_5']:.2f} | "
+            f"{row['mrr_at_10']:.2f} | {row['paper_recall_at_5']:.2f} |"
+        )
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    (RESULTS_DIR / "retrieval.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    return 0
+
+
+def _eval_answers(args: argparse.Namespace) -> int:
+    settings = Settings()
+    if not _is_free(settings):
+        return 1
+    index = _load(settings, args.strategy)
+    if index is None:
+        return 1
+    llm = make_llm(settings, CACHE_DIR)
+    items = load_golden(args.golden)[: args.limit]
+
+    def grade(item: GoldenItem) -> AnswerResult:
+        return evaluate_answer(item, index, llm, llm, min_relevance=settings.min_relevance)
+
+    results = evaluate_answers(items, grade)
+    save_results(results, RESULTS_DIR / "answers.jsonl")
+    summary = summarize_answers(results)
+    (RESULTS_DIR / "answers_summary.json").write_text(
+        json.dumps({"model": llm.name, **summary}, indent=2) + "\n", encoding="utf-8"
+    )
+    for name, value in summary.items():
+        shown = "n/a" if value is None else (f"{value:.2f}" if isinstance(value, float) else value)
+        print(f"{name}: {shown}")
+    return 0
+
+
+def _is_free(settings: Settings) -> bool:
+    if settings.llm_provider in FREE_PROVIDERS:
+        return True
+    print(
+        f"Evaluation only runs with {' or '.join(FREE_PROVIDERS)}, so it never spends money. "
+        f"LLM_PROVIDER is {settings.llm_provider}.",
+        file=sys.stderr,
+    )
+    return False
 
 
 def _load(settings: Settings, strategy: Strategy) -> SearchIndex | None:

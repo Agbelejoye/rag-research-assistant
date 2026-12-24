@@ -8,5 +8,6 @@ data/raw/
 data/processed/
 data/index/
 data/cache/
+eval/results/
 *.faiss
 .DS_Store

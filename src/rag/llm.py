@@ -28,6 +28,10 @@ class LLMError(RuntimeError):
     """Raised when a model returns no usable answer."""
 
 
+class RateLimitError(LLMError):
+    """Raised when the provider still refuses requests after waiting, such as a daily limit."""
+
+
 class LLM(Protocol):
     """A model that answers with JSON matching a schema."""
 
@@ -136,7 +140,7 @@ class OpenAILLM:
             if attempt < MAX_ATTEMPTS - 1:
                 self._sleep(_retry_wait(response, attempt))
         if response.status_code == 429:
-            raise LLMError(
+            raise RateLimitError(
                 f"{self.name} is rate limited. Free models allow only a few requests a minute "
                 "and a daily total; wait and try again."
             )
