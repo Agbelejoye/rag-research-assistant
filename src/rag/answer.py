@@ -128,6 +128,8 @@ def to_answer(question: str, reply: ModelReply, passages: list[SearchResult], mo
         return f" {citation.marker}" if citation else ""
 
     text = re.sub(r" ?\[(\d+)\]", replace, reply.answer)
+    # Two passages from the same page give the same marker; show it once.
+    text = re.sub(r"(\[[^\[\]]+, p\. \d+\])(?:\s*\1)+", r"\1", text)
     # An answer that cites nothing cannot be checked, so it never gets more than low confidence.
     confidence: Confidence = reply.confidence if citations else "low"
     unique = list({c.marker: c for c in citations.values()}.values())

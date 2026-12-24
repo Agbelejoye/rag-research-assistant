@@ -129,3 +129,13 @@ def test_ask_command(
     assert answer["citations"][0]["page"] == 3 and answer["model"] == "mock"
     assert cli.main(["ask", "sourdough bread recipe"]) == 0
     assert "do not answer" in capsys.readouterr().out
+
+
+def test_repeated_markers_for_the_same_page_are_merged(index: SearchIndex) -> None:
+    passages = index.search("canopy height LiDAR", k=2)
+    passages = [passages[0], passages[0]]
+    raw = reply("LiDAR measures canopy height. [1] [2] It works [1][2].", [1, 2])
+    answer = to_answer("q", ModelReply.model_validate_json(raw), passages, "m")
+    marker = answer.citations[0].marker
+    assert answer.answer == f"LiDAR measures canopy height. {marker} It works {marker}."
+    assert len(answer.citations) == 1
